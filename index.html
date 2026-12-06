@@ -1137,6 +1137,50 @@
             pointer-events: none;
             z-index: 9999;
         }
+
+        /* Subtle Floating Background Music Toggle */
+        .music-float-btn {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 2px solid rgba(244, 114, 182, 0.45);
+            box-shadow: 0 6px 18px rgba(244, 114, 182, 0.25);
+            color: #be185d;
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 2500;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .music-float-btn:active {
+            transform: scale(0.92);
+        }
+
+        .music-float-btn.playing {
+            animation: musicPulse 2.2s ease-in-out infinite;
+            border-color: #ec4899;
+        }
+
+        @keyframes musicPulse {
+
+            0%,
+            100% {
+                box-shadow: 0 6px 18px rgba(236, 72, 153, 0.28), 0 0 0 0 rgba(244, 114, 182, 0.4);
+            }
+
+            50% {
+                box-shadow: 0 6px 22px rgba(236, 72, 153, 0.4), 0 0 0 8px rgba(244, 114, 182, 0);
+            }
+        }
     </style>
 </head>
 
@@ -1649,6 +1693,11 @@
         </div>
     </div>
 
+    <!-- Background Music -->
+    <audio id="bgMusic" src="music.mp3" loop preload="auto" playsinline></audio>
+    <button class="music-float-btn" id="musicToggleBtn" onclick="toggleBgMusic()" aria-label="Toggle background music"
+        title="Music">🎵</button>
+
     <!-- ==========================================================================
          JAVASCRIPT LOGIC (SEQUENTIAL PROGRESSION, PURE BEST-FRIEND LOVE)
          ========================================================================== -->
@@ -1704,6 +1753,7 @@
            STAGE 0: UNWRAP INITIAL GIFT
            -------------------------------------------------------------------------- */
         function unwrapInitialGift() {
+            startBgMusic();
             const gift = document.getElementById('giftWrapper');
             gift.classList.add('opened');
             triggerConfetti(35);
@@ -2169,11 +2219,84 @@
         }
 
         /* --------------------------------------------------------------------------
+           BACKGROUND MUSIC CONTROLLER (music.mp3)
+           -------------------------------------------------------------------------- */
+        let musicUserPaused = false;
+
+        function updateMusicBtnUI() {
+            const bgMusic = document.getElementById('bgMusic');
+            const btn = document.getElementById('musicToggleBtn');
+            if (!bgMusic || !btn) return;
+            if (!bgMusic.paused) {
+                btn.classList.add('playing');
+                btn.textContent = '🎵';
+                btn.setAttribute('aria-label', 'Pause background music');
+            } else {
+                btn.classList.remove('playing');
+                btn.textContent = '🔇';
+                btn.setAttribute('aria-label', 'Play background music');
+            }
+        }
+
+        function startBgMusic() {
+            const bgMusic = document.getElementById('bgMusic');
+            if (!bgMusic || musicUserPaused || !bgMusic.paused) return;
+            bgMusic.volume = 0.7;
+            const playPromise = bgMusic.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    updateMusicBtnUI();
+                }).catch(() => {
+                    updateMusicBtnUI();
+                });
+            }
+        }
+
+        function toggleBgMusic() {
+            const bgMusic = document.getElementById('bgMusic');
+            if (!bgMusic) return;
+            if (bgMusic.paused) {
+                musicUserPaused = false;
+                bgMusic.volume = 0.7;
+                bgMusic.play().then(updateMusicBtnUI).catch(updateMusicBtnUI);
+            } else {
+                musicUserPaused = true;
+                bgMusic.pause();
+                updateMusicBtnUI();
+            }
+        }
+
+        /* --------------------------------------------------------------------------
            AMBIENT PARTICLES & 3D CAKE DOM INITIALIZATION
            -------------------------------------------------------------------------- */
         document.addEventListener('DOMContentLoaded', () => {
             initBalloons();
             updateBookDisplay();
+
+            const bgMusic = document.getElementById('bgMusic');
+            if (bgMusic) {
+                bgMusic.addEventListener('play', updateMusicBtnUI);
+                bgMusic.addEventListener('pause', updateMusicBtnUI);
+                updateMusicBtnUI();
+                startBgMusic();
+
+                const unlockAudioOnFirstInteraction = (e) => {
+                    if (e.target && e.target.closest && e.target.closest('#musicToggleBtn')) return;
+                    if (!musicUserPaused && bgMusic.paused) {
+                        startBgMusic();
+                    }
+                    if (!bgMusic.paused) {
+                        document.removeEventListener('pointerdown', unlockAudioOnFirstInteraction, true);
+                        document.removeEventListener('touchstart', unlockAudioOnFirstInteraction, true);
+                        document.removeEventListener('click', unlockAudioOnFirstInteraction, true);
+                        document.removeEventListener('keydown', unlockAudioOnFirstInteraction, true);
+                    }
+                };
+                document.addEventListener('pointerdown', unlockAudioOnFirstInteraction, { capture: true, passive: true });
+                document.addEventListener('touchstart', unlockAudioOnFirstInteraction, { capture: true, passive: true });
+                document.addEventListener('click', unlockAudioOnFirstInteraction, { capture: true, passive: true });
+                document.addEventListener('keydown', unlockAudioOnFirstInteraction, { capture: true, passive: true });
+            }
 
             // Particles
             const particlesContainer = document.getElementById('particles');
